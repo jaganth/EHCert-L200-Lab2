@@ -1,0 +1,21 @@
+## .NET / MSBuild
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+## NuGet
+packages/
+*.nupkg
+.nuget/
+
+## Visual Studio
+.vs/
+*.rsuser
+*.cache
+
+## OS
+Thumbs.db
+.DS_Store

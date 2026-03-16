@@ -1,8 +1,7 @@
-﻿using Microsoft.ServiceBus;
-using Microsoft.ServiceBus.Messaging;
+﻿using Azure.Identity;
+using Azure.Messaging.EventHubs;
+using Azure.Messaging.EventHubs.Producer;
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -10,29 +9,36 @@ namespace PartitionDist
 {
     class Program
     {
-        static string connectionString = "Endpoint=sb://ehlab2-ns-3dbkbvgazmng2.servicebus.windows.net/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=RwLsqL4YrYQmVl7oB7LY2fD27ZcdHTxc0YoUhwdI638=";
-        //static string connectionString = "[REPLACE-WITH-CONNECTION-STRING]";
+        // Fully qualified Event Hubs namespace (no connection string — uses Managed Identity)
+        static string fullyQualifiedNamespace = "ehlab2-ns-3dbkbvgazmng2.servicebus.windows.net";
         static string eventhubName = "EHLab2Hub";
-        static void Main(string[] args)
-        {
-            //Create Event Hub client
-            var eventhubClient = EventHubClient.CreateFromConnectionString(connectionString, eventhubName);
 
-            //Send 100 messages to the Event Hub
-            var data = new EventData(Encoding.UTF8.GetBytes("Hello World!"));
-            data.PartitionKey = "FirstPartition";
-            for (int i = 0; i < 100; i++)
+        static async Task Main(string[] args)
+        {
+            var credential = new DefaultAzureCredential();
+
+            // Create Event Hub producer client using Managed Identity
+            await using var producerClient = new EventHubProducerClient(
+                fullyQualifiedNamespace, eventhubName, credential);
+
+            // Send 100 messages to the Event Hub, all routed to the same logical partition
+            var batchOptions = new CreateBatchOptions { PartitionKey = "FirstPartition" };
+            using (EventDataBatch eventBatch = await producerClient.CreateBatchAsync(batchOptions))
             {
-                eventhubClient.Send(data.Clone()); 
+                for (int i = 0; i < 100; i++)
+                {
+                    eventBatch.TryAdd(new EventData(Encoding.UTF8.GetBytes("Hello World!")));
+                }
+                await producerClient.SendAsync(eventBatch);
             }
 
-            //Display the distribution of messages in each parition
-            var mgr = NamespaceManager.CreateFromConnectionString(connectionString);
-            var ehDesc = mgr.GetEventHub(eventhubName);
-            for(int j=0; j<ehDesc.PartitionCount; j++)
+            // Display the distribution of messages in each partition
+            string[] partitionIds = await producerClient.GetPartitionIdsAsync();
+            foreach (string partitionId in partitionIds)
             {
-                var partInfo = eventhubClient.GetPartitionRuntimeInformation(j.ToString());
-                Console.WriteLine($"Partition {j} contains {partInfo.LastEnqueuedSequenceNumber} messages");
+                var partInfo = await producerClient.GetPartitionPropertiesAsync(partitionId);
+                Console.WriteLine(
+                    $"Partition {partitionId} contains {partInfo.LastEnqueuedSequenceNumber} messages");
             }
         }
     }
