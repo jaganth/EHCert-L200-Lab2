@@ -1,27 +1,24 @@
 ﻿using Azure.Identity;
 using Azure.Messaging.EventHubs;
 using Azure.Messaging.EventHubs.Producer;
-using System;
 using System.Text;
-using System.Threading.Tasks;
 
 namespace PartitionDist
 {
     class Program
     {
-        // Fully qualified Event Hubs namespace (no connection string — uses Managed Identity)
-        static string fullyQualifiedNamespace = "ehlab2-ns-3dbkbvgazmng2.servicebus.windows.net";
+        static string fullyQualifiedNamespace = "[REPLACE-WITH-NAMESPACE].servicebus.windows.net";
         static string eventhubName = "EHLab2Hub";
 
         static async Task Main(string[] args)
         {
             var credential = new DefaultAzureCredential();
 
-            // Create Event Hub producer client using Managed Identity
+            // Create Event Hub producer client
             await using var producerClient = new EventHubProducerClient(
                 fullyQualifiedNamespace, eventhubName, credential);
 
-            // Send 100 messages to the Event Hub, all routed to the same logical partition
+            // Send 100 messages to the Event Hub
             var batchOptions = new CreateBatchOptions { PartitionKey = "FirstPartition" };
             using (EventDataBatch eventBatch = await producerClient.CreateBatchAsync(batchOptions))
             {
